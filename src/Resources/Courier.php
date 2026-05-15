@@ -8,10 +8,8 @@ use MimicAk\ShipwayPhpSdk\Models\Request\Carriers\GetCarrierRates;
 use MimicAk\ShipwayPhpSdk\Models\Response\Carriers\GetCarrierRatesResponse;
 use MimicAk\ShipwayPhpSdk\Models\Response\Carriers\GetCarriersResponse;
 use MimicAk\ShipwayPhpSdk\Models\Response\Carriers\PincodeAvailabilityResponse;
+use MimicAk\ShipwayPhpSdk\Models\Response\ShipmentBooking\TrackingResponse;
 
-/**
- * Courier API resource
- */
 class Courier extends AbstractResource
 {
     public function __construct(HttpClient $httpClient)
@@ -20,71 +18,67 @@ class Courier extends AbstractResource
     }
 
     /**
-     * Get list of available couriers
+     * Get list of all available couriers configured in your Shipway account.
+     *
+     * GET https://app.shipway.com/api/getcarrier
+     *
+     * @return GetCarriersResponse
      */
     public function list(): GetCarriersResponse
     {
-
         $this->resourcePath = API::GET_CARRIERS;
-
         $response = $this->get('', []);
         return GetCarriersResponse::fromArray($response);
     }
 
     /**
-     * Get courier by ID
-     */
-    public function getById(string $id): GetCarriersResponse
-    {
-        $this->resourcePath = API::GET_CARRIERS;
-        $response = $this->get('', [$id]);
-        return GetCarriersResponse::fromArray($response);
-    }
-
-    /**
-     * Get courier services
+     * Check which couriers service a given pincode.
+     *
+     * GET https://app.shipway.com/api/pincodeserviceable
+     *
+     * @param string $pincode      Destination pincode
+     * @param string $paymentType  'C' for COD, 'P' for prepaid, or '' for both
+     * @return PincodeAvailabilityResponse
      */
     public function getPincodeAvailability(string $pincode, string $paymentType = ''): PincodeAvailabilityResponse
     {
-        // $this->resourcePath = API::PINCODE_SERVICEABILITY;
-        $response = $this->get(API::PINCODE_SERVICEABILITY, ['pincode' => $pincode, 'payment_type' => $paymentType]);
+        $this->resourcePath = 'api';
+        $query = array_filter(['pincode' => $pincode, 'payment_type' => $paymentType]);
+        $response = $this->get(API::PINCODE_SERVICEABILITY, $query);
         return PincodeAvailabilityResponse::fromArray($response);
     }
 
     /**
+     * Get carrier rate cards for a given route and package dimensions.
+     *
+     * GET https://app.shipway.com/api/getshipwaycarrierrates
+     *
      * @param GetCarrierRates $data
-     * return 
-     * Get Shipway carrier rates
+     * @return GetCarrierRatesResponse
      */
     public function getCarrierRates(GetCarrierRates $data): GetCarrierRatesResponse
     {
-        // $this->resourcePath = API::SHIPWAY_CARRIER_RATES;
+        $this->resourcePath = 'api';
         $response = $this->get(API::SHIPWAY_CARRIER_RATES, $data->toArray());
-
-        // return $response;
-        // var_dump($response);
         return GetCarrierRatesResponse::fromArray($response);
     }
 
-
     /**
-     * Track shipment by AWB number
-     * @param string $awbNumber The Air Waybill number(s) to track. For single shipment tracking, provide one AWB number. Maximum recommended: 100 AWB numbers per request for optimal performance.
-     * @param int $trackingHistory 	Controls whether historical tracking events are included in the response.
+     * Track a shipment by AWB number via the courier tracking endpoint.
+     *
+     * GET https://app.shipway.com/api/tracking
+     *
+     * @param string $awbNumber       AWB number to track
+     * @param int    $trackingHistory 1 to include full scan history
+     * @return TrackingResponse
      */
-
-    public function trackShipment(string $awbNumber, int $trackingHistory = 0)
+    public function trackShipment(string $awbNumber, int $trackingHistory = 0): TrackingResponse
     {
-        $config = $this->httpClient->getConfig();
-
-        $config->setBaseUrl(API::TRACKING_BASE_URL);
-        $httpClient = new HttpClient($config);
-
-        $httpClient->request('GET', '', [
-            'query' => [
-                'awb' => $awbNumber,
-                'tracking_history' => $trackingHistory
-            ]
-        ]);
+        $this->resourcePath = 'api';
+        $response = $this->get(API::TRACKING, array_filter([
+            'awb'              => $awbNumber,
+            'tracking_history' => $trackingHistory,
+        ]));
+        return TrackingResponse::fromArray($response);
     }
 }

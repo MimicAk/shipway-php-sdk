@@ -20,9 +20,9 @@ class GetOrdersRequest
     public ?string $tags = null;
     public ?string $date_from = null;
     public ?string $date_to = null;
-    public ?OrderStatus $status = null;
+    public ?string $status = null;
     public ?int $page = null;
-    public ?ShipmentStatus $shipment_status = null;
+    public ?string $shipment_status = null;
     public ?string $new_shipment_status = null;
 
     /**

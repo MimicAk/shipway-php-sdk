@@ -15,9 +15,6 @@ use MimicAk\ShipwayPhpSdk\Models\Response\ShipmentBooking\OrderResponse;
 use MimicAk\ShipwayPhpSdk\Models\Response\ShipmentBooking\ShipmentCancelResponse;
 use MimicAk\ShipwayPhpSdk\Models\Response\ShipmentBooking\TrackingResponse;
 
-/**
- * Orders API resource for Shipway v2 API
- */
 class Orders extends AbstractResource
 {
     public function __construct(HttpClient $httpClient)
@@ -26,190 +23,184 @@ class Orders extends AbstractResource
     }
 
     /**
-     * Push/Create a new order (Shipment Booking)
+     * Create (push) a new order — Shipway auto-assigns carrier.
+     *
      * POST https://app.shipway.com/api/v2orders
-     * 
-     * @param array|Order $orderData Order data or Order object
-     * @return OrderResponse API response
+     *
+     * @param array|Order $orderData
+     * @return OrderResponse
      */
-    public function create($orderData): OrderResponse
+    public function create(array|Order $orderData): OrderResponse
     {
-        if ($orderData instanceof Order) {
-            $data = $orderData->toArray();
-        } else {
-            $data = $orderData;
-        }
-
+        $data = $orderData instanceof Order ? $orderData->toArray() : $orderData;
         $this->validateOrderData($data);
         $response = $this->post($data, API::PUSH_ORDER);
-
         return OrderResponse::fromArray($response);
     }
 
-
     /**
-     * Handles order push with label generation.
+     * Create order and generate shipping label with explicit carrier/warehouse.
      *
-     * Includes courier selection, warehouse selection,
-     * and return warehouse assignment for the order.
-     * @param array|Order $orderData Order data or Order object
-     * @return OrderResponse API response
-     * 
-     * @property int|null $carrier_id         Selected courier/carrier ID.
-     * @property int|null $warehouse_id       Source warehouse ID.
-     * @property int|null $return_warehouse_id Return warehouse ID.
+     * Supply carrier_id, warehouse_id, and optionally return_warehouse_id in the data.
+     *
+     * @param array|Order $orderData
+     * @return OrderResponse
      */
     public function createWithLabel(array|Order $orderData): OrderResponse
     {
-        $data = $orderData instanceof Order
-            ? $orderData->toArray()
-            : $orderData;
-
+        $data = $orderData instanceof Order ? $orderData->toArray() : $orderData;
+        $this->validateOrderData($data);
         $response = $this->post($data, API::PUSH_ORDER);
-
         return OrderResponse::fromArray($response);
     }
 
-
-
     /**
-     * Get orders
-     * 
-     * @param GetOrdersRequest $request The request object containing order ID
-     * @return GetOrdersResponse Order data
+     * Fetch orders with optional filters.
+     *
+     * GET https://app.shipway.com/api/getorders
+     *
+     * @param GetOrdersRequest $request
+     * @return GetOrdersResponse
      */
     public function getOrders(GetOrdersRequest $request): GetOrdersResponse
     {
         $this->resourcePath = API::GET_ORDER;
-
-        $response = $this->get("", $request->toArray());
-
+        $response = $this->get('', $request->toArray());
         return GetOrdersResponse::fromArray($response);
     }
 
     /**
-     * Create Manifest for multiple orders
-     * @param ManifestRequest $orderIds
+     * Create a manifest for one or more orders.
+     *
+     * POST https://app.shipway.com/api/Createmanifest
+     *
+     * @param ManifestRequest $request
      * @return ManifestResponse
      */
-    public function createManifest(ManifestRequest $orderIds): ManifestResponse
+    public function createManifest(ManifestRequest $request): ManifestResponse
     {
         $this->resourcePath = API::MANIFEST;
-
-        $response = $this->post($orderIds->toArray(), '');
-
+        $response = $this->post($request->toArray(), '');
         return ManifestResponse::fromArray($response);
     }
 
-    public function onHoldOrders(ManifestRequest $orderIds): OrderOperationResponse
+    /**
+     * Put orders on hold.
+     *
+     * POST https://app.shipway.com/api/Onholdorders
+     *
+     * @param ManifestRequest $request
+     * @return OrderOperationResponse
+     */
+    public function onHoldOrders(ManifestRequest $request): OrderOperationResponse
     {
         $this->resourcePath = API::ONHOLD_ORDER;
-
-        $response = $this->post($orderIds->toArray(), '');
-
+        $response = $this->post($request->toArray(), '');
         return OrderOperationResponse::fromArray($response);
     }
 
-    public function cancelOrders(ManifestRequest $orderIds): OrderOperationResponse
+    /**
+     * Cancel orders (before shipment booking).
+     *
+     * POST https://app.shipway.com/api/Cancelorders
+     *
+     * @param ManifestRequest $request
+     * @return OrderOperationResponse
+     */
+    public function cancelOrders(ManifestRequest $request): OrderOperationResponse
     {
         $this->resourcePath = API::CANCEL_ORDER;
-
-        $response = $this->post($orderIds->toArray(), '');
-
+        $response = $this->post($request->toArray(), '');
         return OrderOperationResponse::fromArray($response);
     }
 
-    public function cancelShipment(array $awbNumber): ShipmentCancelResponse
+    /**
+     * Cancel a booked shipment by AWB number(s).
+     *
+     * POST https://app.shipway.com/api/Cancel
+     *
+     * @param string|string[] $awbNumbers Single AWB or array of AWBs
+     * @return ShipmentCancelResponse
+     */
+    public function cancelShipment(string|array $awbNumbers): ShipmentCancelResponse
     {
         $this->resourcePath = API::CANCEL_SHIPMENT;
-
-        $response = $this->post(['awb_number' => $awbNumber], '');
-
+        $awb = is_string($awbNumbers) ? [$awbNumbers] : $awbNumbers;
+        $response = $this->post(['awb_number' => $awb], '');
         return ShipmentCancelResponse::fromArray($response);
     }
 
     /**
-     * Track shipment by AWB number
+     * Track a shipment by AWB number.
+     *
+     * GET https://app.shipway.com/api/tracking
+     *
+     * @param string $awbNumber
+     * @param int    $trackingHistory 1 to include full scan history
+     * @return TrackingResponse
      */
     public function track(string $awbNumber, int $trackingHistory = 0): TrackingResponse
     {
+        $this->resourcePath = 'api';
         $response = $this->get(API::TRACKING, array_filter([
             'awb'              => $awbNumber,
             'tracking_history' => $trackingHistory,
         ]));
-
         return TrackingResponse::fromArray($response);
     }
 
     /**
-     * Track shipment by internal order ID (as registered in Shipway)
+     * Track a shipment by the merchant's own order ID.
+     *
+     * @param string $orderId
+     * @param int    $trackingHistory 1 to include full scan history
+     * @return TrackingResponse
      */
     public function trackByOrderId(string $orderId, int $trackingHistory = 0): TrackingResponse
     {
+        $this->resourcePath = 'api';
         $response = $this->get(API::TRACKING, array_filter([
             'order_id'         => $orderId,
             'tracking_history' => $trackingHistory,
         ]));
-
         return TrackingResponse::fromArray($response);
     }
 
-
-    /**
-     * Validate order data before sending to API
-     * 
-     * @param array $data Order data
-     * @throws ValidationException
-     */
     private function validateOrderData(array $data): void
     {
-        // Update validation based on actual Shipway API requirements
         $required = [
             'order_id',
             'products',
             'payment_type',
-            'shipping_country',    // Required according to table
-            'shipping_phone',      // Required according to table
-            'shipping_zipcode',    // Required according to table
+            'shipping_country',
+            'shipping_phone',
+            'shipping_zipcode',
         ];
 
-        $missing = [];
-
-        foreach ($required as $field) {
-            if (!isset($data[$field]) || empty($data[$field])) {
-                $missing[] = $field;
-            }
-        }
+        $missing = array_filter($required, fn($f) => empty($data[$f]));
 
         if (!empty($missing)) {
             throw new ValidationException(
-                'Missing required fields: ' . implode(', ', $missing),
+                'Missing required fields: ' . implode(', ', array_values($missing)),
                 422,
-                ['missing_fields' => $missing]
+                ['missing_fields' => array_values($missing)]
             );
         }
 
-        // Validate products
-        if (!isset($data['products']) || !is_array($data['products']) || empty($data['products'])) {
+        if (!is_array($data['products']) || empty($data['products'])) {
             throw new ValidationException('At least one product is required', 422);
         }
 
-        // Validate payment type
-        $validPaymentTypes = ['P', 'C']; // P = Prepaid, C = COD
-        if (!in_array($data['payment_type'], $validPaymentTypes)) {
-            throw new ValidationException(
-                'Invalid payment_type. Must be one of: ' . implode(', ', $validPaymentTypes),
-                422
-            );
+        if (!in_array($data['payment_type'], ['P', 'C'])) {
+            throw new ValidationException('Invalid payment_type. Must be P (prepaid) or C (COD)', 422);
         }
 
-        // Validate products structure
-        foreach ($data['products'] as $index => $product) {
-            if (!isset($product['product']) || empty($product['product'])) {
-                throw new ValidationException("Product name is required for product at index {$index}", 422);
+        foreach ($data['products'] as $i => $product) {
+            if (empty($product['product'])) {
+                throw new ValidationException("Product name is required for product at index {$i}", 422);
             }
-            if (!isset($product['price']) || empty($product['price'])) {
-                throw new ValidationException("Product price is required for product at index {$index}", 422);
+            if (empty($product['price'])) {
+                throw new ValidationException("Product price is required for product at index {$i}", 422);
             }
         }
     }

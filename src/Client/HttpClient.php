@@ -11,12 +11,7 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use MimicAk\ShipwayPhpSdk\Config\Configuration;
 use MimicAk\ShipwayPhpSdk\Exceptions\ApiException;
-use MimicAk\ShipwayPhpSdk\Exceptions\AuthenticationException;
-use MimicAk\ShipwayPhpSdk\Exceptions\ValidationException;
 
-/**
- * HTTP client wrapper for Shipway API
- */
 class HttpClient
 {
     private Client $client;
@@ -30,13 +25,13 @@ class HttpClient
 
         $clientConfig = [
             'base_uri' => $config->getBaseUrl(),
-            'timeout' => $config->getTimeout(),
-            'headers' => $this->getDefaultHeaders(),
-            'verify' => false,
+            'timeout'  => $config->getTimeout(),
+            'headers'  => $this->getDefaultHeaders(),
+            'verify'   => false,
         ];
 
         if ($config->getDebug()) {
-            $clientConfig['debug'] = fopen('php://stderr', 'w');
+            $clientConfig['debug'] = true;
         }
 
         $this->client = new Client($clientConfig);
@@ -47,16 +42,13 @@ class HttpClient
         return $this->config;
     }
 
-
     private function getDefaultHeaders(): array
     {
-        // Shipway API uses Basic HTTP authentication
-        // Format: Authorization: Basic {base64_encoded_email:license_key}
         $headers = [
             'Authorization' => 'Basic ' . $this->config->getToken(),
-            'Content-Type' => 'application/json',
-            'Accept' => 'application/json',
-            'User-Agent' => API::USER_AGENT,
+            'Content-Type'  => 'application/json',
+            'Accept'        => 'application/json',
+            'User-Agent'    => API::USER_AGENT,
         ];
 
         if ($this->config->getPartnerCode()) {
@@ -71,52 +63,46 @@ class HttpClient
         $attempts = 0;
         $maxAttempts = $this->config->getRetryAttempts();
 
-        $this->logger->debug('Shipway API Request', [
-            'method' => $method,
-            'uri' => $uri,
-            'attempt' => $attempts + 1,
-        ]);
-
         while ($attempts <= $maxAttempts) {
             try {
+                $this->logger->debug('Shipway API Request', [
+                    'method'  => $method,
+                    'uri'     => $uri,
+                    'attempt' => $attempts + 1,
+                ]);
+
                 $response = $this->client->request($method, $uri, $options);
 
-                $this->logResponse($response);
+                $this->logger->debug('Shipway API Response', [
+                    'status' => $response->getStatusCode(),
+                ]);
+
                 return $this->handleResponse($response);
             } catch (RequestException $e) {
                 $attempts++;
 
                 if ($attempts > $maxAttempts || !$this->isRetryable($e->getResponse())) {
                     $this->logger->error('Shipway API Request Failed', [
-                        'method' => $method,
-                        'uri' => $uri,
+                        'method'  => $method,
+                        'uri'     => $uri,
                         'attempt' => $attempts,
-                        'error' => $e->getMessage(),
+                        'error'   => $e->getMessage(),
                     ]);
-                    throw $this->handleException($e);
+                    throw $this->handleException($e, $method, $uri, $options['json'] ?? null);
                 }
 
                 $this->logger->warning('Shipway API Request Retrying', [
-                    'method' => $method,
-                    'uri' => $uri,
-                    'attempt' => $attempts,
+                    'method'       => $method,
+                    'uri'          => $uri,
+                    'attempt'      => $attempts,
                     'next_attempt' => $attempts + 1,
                 ]);
 
-                // Exponential backoff
-                usleep((int) (1000000 * pow(2, $attempts)));
+                usleep((int) (1000000 * pow(2, $attempts - 1)));
             }
         }
 
         throw new ApiException('Maximum retry attempts exceeded');
-    }
-
-    private function logResponse(ResponseInterface $response): void
-    {
-        $this->logger->debug('Shipway API Response', [
-            'status' => $response->getStatusCode(),
-            'headers' => $response->getHeaders(),
-        ]);
     }
 
     private function handleResponse(ResponseInterface $response): ResponseInterface
@@ -127,17 +113,7 @@ class HttpClient
             return $response;
         }
 
-        throw $this->createExceptionFromResponse($response);
-    }
-
-    private function createExceptionFromResponse(ResponseInterface $response): ApiException
-    {
-        return ExceptionFactory::createFromResponse(
-            $response,
-            $this->lastRequestUri ?? null,
-            $this->lastRequestMethod ?? null,
-            $this->lastRequestData ?? null
-        );
+        throw ExceptionFactory::createFromResponse($response);
     }
 
     private function isRetryable(?ResponseInterface $response): bool
@@ -146,20 +122,19 @@ class HttpClient
             return true;
         }
 
-        $statusCode = $response->getStatusCode();
-        return in_array($statusCode, [429, 500, 502, 503, 504]);
+        return in_array($response->getStatusCode(), [429, 500, 502, 503, 504]);
     }
 
-    private function handleException(RequestException $e): ApiException
+    private function handleException(RequestException $e, string $method, string $uri, ?array $data): ApiException
     {
         if ($e->hasResponse()) {
-            return $this->createExceptionFromResponse($e->getResponse());
+            return ExceptionFactory::createFromResponse($e->getResponse(), $uri, $method, $data);
         }
 
         return new ApiException($e->getMessage(), 0, $e);
     }
 
-    public function getClient()
+    public function getClient(): Client
     {
         return $this->client;
     }

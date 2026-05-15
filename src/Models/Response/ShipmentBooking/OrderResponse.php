@@ -2,61 +2,78 @@
 
 namespace MimicAk\ShipwayPhpSdk\Models\Response\ShipmentBooking;
 
-// {
-//   "success": true,
-//   "message": "Order has been added successfully.",
-//   "awb_response": {
-//     "success": true,
-//     "message": "AWB No. assigned Successfully",
-//     "AWB": "1333110020164",
-//     "carrier_id": "3411",
-//     "shipping_url": "https://app.shipway.com/shipping_labels/a3359e03e70ae96dd4f97cfe788fa859_thermal.pdf"
-//   }
-// }
-
-
-class OrderResponse
+class AwbResponse
 {
-
     public bool $success;
     public string $message;
-    public ?awb_response $awb_response = null;
+    public ?string $awb = null;
+    public ?string $carrierId = null;
+    public ?string $shippingUrl = null;
+    public ?array $error = null;
 
-    /**
-     * Create OrderResponse from array
-     */
     public static function fromArray(array $data): self
     {
-        $response = new self();
-        $response->success = $data['success'] ?? false;
-        $response->message = $data['message'] ?? '';
-        $response->awb_response = awb_response::fromArray($data['awb_response'] ?? []);
-        return $response;
+        $self = new self();
+        $self->success     = (bool) ($data['success'] ?? false);
+        $self->message     = $data['message'] ?? '';
+        $self->awb         = $data['AWB'] ?? null;
+        $self->carrierId   = $data['carrier_id'] ?? null;
+        $self->shippingUrl = $data['shipping_url'] ?? null;
+        $self->error       = $data['error'] ?? null;
+        return $self;
+    }
+
+    public function toArray(): array
+    {
+        return [
+            'success'      => $this->success,
+            'message'      => $this->message,
+            'awb'          => $this->awb,
+            'carrier_id'   => $this->carrierId,
+            'shipping_url' => $this->shippingUrl,
+            'error'        => $this->error,
+        ];
     }
 }
 
-class awb_response
+class OrderResponse
 {
     public bool $success;
     public string $message;
-    public ?string $AWB = null;
-    public ?string $carrier_id = null;
-    public ?string $shipping_url = null;
+    public ?AwbResponse $awbResponse = null;
 
-    public ?array $error = null;
-
-    /**
-     * Create AWBResponse from array
-     */
     public static function fromArray(array $data): self
     {
-        $awbResponse = new self();
-        $awbResponse->success = $data['success'] ?? false;
-        $awbResponse->message = $data['message'] ?? '';
-        $awbResponse->AWB = $data['AWB'] ?? null;
-        $awbResponse->carrier_id = $data['carrier_id'] ?? null;
-        $awbResponse->shipping_url = $data['shipping_url'] ?? null;
-        $awbResponse->error = $data['error'] ?? null;
-        return $awbResponse;
+        $self = new self();
+        $self->success     = (bool) ($data['success'] ?? false);
+        $self->message     = $data['message'] ?? '';
+        $self->awbResponse = isset($data['awb_response'])
+            ? AwbResponse::fromArray($data['awb_response'])
+            : null;
+        return $self;
+    }
+
+    public function toArray(): array
+    {
+        return [
+            'success'      => $this->success,
+            'message'      => $this->message,
+            'awb_response' => $this->awbResponse?->toArray(),
+        ];
+    }
+
+    public function getAwbNumber(): ?string
+    {
+        return $this->awbResponse?->awb;
+    }
+
+    public function getShippingLabelUrl(): ?string
+    {
+        return $this->awbResponse?->shippingUrl;
+    }
+
+    public function isAwbAssigned(): bool
+    {
+        return $this->awbResponse !== null && $this->awbResponse->success;
     }
 }

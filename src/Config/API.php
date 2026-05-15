@@ -33,4 +33,8 @@ class API
     public const TRACKING = '/tracking';
 
     public const TRACKING_BASE_URL = 'https://app.shipway.com/api' . self::TRACKING;
+
+    // Warehouse endpoints
+    public const WAREHOUSES = '/api/warehouses';
+    public const GET_WAREHOUSES = '/getwarehouses';
 }

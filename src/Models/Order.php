@@ -73,9 +73,9 @@ class Order
         $order->email = $data['email'] ?? '';
 
         // carrier and warehouse IDs
-        $order->carrier_id = $data['carrier_id'] ?? '';
-        $order->warehouse_id = $data['warehouse_id'] ?? '';
-        $order->return_warehouse_id = $data['return_warehouse_id'] ?? '';
+        $order->carrier_id          = isset($data['carrier_id']) && $data['carrier_id'] !== '' ? (int) $data['carrier_id'] : null;
+        $order->warehouse_id        = isset($data['warehouse_id']) && $data['warehouse_id'] !== '' ? (int) $data['warehouse_id'] : null;
+        $order->return_warehouse_id = isset($data['return_warehouse_id']) && $data['return_warehouse_id'] !== '' ? (int) $data['return_warehouse_id'] : null;
 
         // Products
         if (isset($data['products']) && is_array($data['products'])) {
