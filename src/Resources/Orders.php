@@ -13,6 +13,7 @@ use MimicAk\ShipwayPhpSdk\Models\Response\ShipmentBooking\ManifestResponse;
 use MimicAk\ShipwayPhpSdk\Models\Response\ShipmentBooking\OrderOperationResponse;
 use MimicAk\ShipwayPhpSdk\Models\Response\ShipmentBooking\OrderResponse;
 use MimicAk\ShipwayPhpSdk\Models\Response\ShipmentBooking\ShipmentCancelResponse;
+use MimicAk\ShipwayPhpSdk\Models\Response\ShipmentBooking\TrackingResponse;
 
 /**
  * Orders API resource for Shipway v2 API
@@ -21,7 +22,7 @@ class Orders extends AbstractResource
 {
     public function __construct(HttpClient $httpClient)
     {
-        parent::__construct($httpClient, API::PUSH_ORDER);
+        parent::__construct($httpClient, 'api');
     }
 
     /**
@@ -40,7 +41,7 @@ class Orders extends AbstractResource
         }
 
         $this->validateOrderData($data);
-        $response = $this->post($data, '');
+        $response = $this->post($data, API::PUSH_ORDER);
 
         return OrderResponse::fromArray($response);
     }
@@ -64,7 +65,7 @@ class Orders extends AbstractResource
             ? $orderData->toArray()
             : $orderData;
 
-        $response = $this->post($data, '');
+        $response = $this->post($data, API::PUSH_ORDER);
 
         return OrderResponse::fromArray($response);
     }
@@ -125,6 +126,32 @@ class Orders extends AbstractResource
         $response = $this->post(['awb_number' => $awbNumber], '');
 
         return ShipmentCancelResponse::fromArray($response);
+    }
+
+    /**
+     * Track shipment by AWB number
+     */
+    public function track(string $awbNumber, int $trackingHistory = 0): TrackingResponse
+    {
+        $response = $this->get(API::TRACKING, array_filter([
+            'awb'              => $awbNumber,
+            'tracking_history' => $trackingHistory,
+        ]));
+
+        return TrackingResponse::fromArray($response);
+    }
+
+    /**
+     * Track shipment by internal order ID (as registered in Shipway)
+     */
+    public function trackByOrderId(string $orderId, int $trackingHistory = 0): TrackingResponse
+    {
+        $response = $this->get(API::TRACKING, array_filter([
+            'order_id'         => $orderId,
+            'tracking_history' => $trackingHistory,
+        ]));
+
+        return TrackingResponse::fromArray($response);
     }
 
 

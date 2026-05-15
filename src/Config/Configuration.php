@@ -10,7 +10,7 @@ class Configuration
     private string $apiKey;
     private ?string $userEmail = null;
     private string $token;
-    private string $baseUrl = 'https://app.shipway.com/api/';
+    private string $baseUrl = 'https://app.shipway.com/';
     private int $timeout = 30;
     private int $retryAttempts = 3;
     private bool $debug = true;

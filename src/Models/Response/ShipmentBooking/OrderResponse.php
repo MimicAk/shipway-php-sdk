@@ -20,7 +20,7 @@ class OrderResponse
 
     public bool $success;
     public string $message;
-    public ?array $awb_response = null;
+    public ?awb_response $awb_response = null;
 
     /**
      * Create OrderResponse from array
@@ -30,7 +30,7 @@ class OrderResponse
         $response = new self();
         $response->success = $data['success'] ?? false;
         $response->message = $data['message'] ?? '';
-        $response->awb_response = $data['awb_response'] ?? null;
+        $response->awb_response = awb_response::fromArray($data['awb_response'] ?? []);
         return $response;
     }
 }
@@ -43,6 +43,8 @@ class awb_response
     public ?string $carrier_id = null;
     public ?string $shipping_url = null;
 
+    public ?array $error = null;
+
     /**
      * Create AWBResponse from array
      */
@@ -54,6 +56,7 @@ class awb_response
         $awbResponse->AWB = $data['AWB'] ?? null;
         $awbResponse->carrier_id = $data['carrier_id'] ?? null;
         $awbResponse->shipping_url = $data['shipping_url'] ?? null;
+        $awbResponse->error = $data['error'] ?? null;
         return $awbResponse;
     }
 }

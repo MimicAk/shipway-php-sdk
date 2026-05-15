@@ -28,7 +28,7 @@ class GetCarrierRates
     public ?int $length = null;
     public ?int $breadth = null;
     public ?int $height = null;
-    public ?int $weight = null;
+    public ?float $weight = null;
     public ?int $shipment_type = null;
     public ?int $cummulativePrice = null;
 
