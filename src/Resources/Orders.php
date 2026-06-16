@@ -139,31 +139,39 @@ class Orders extends AbstractResource
      * @param int    $trackingHistory 1 to include full scan history
      * @return TrackingResponse
      */
-    public function track(string $awbNumber, int $trackingHistory = 0): TrackingResponse
+    public function track(string|array $awbNumbers, int $trackingHistory = 1): TrackingResponse
     {
+        // Shipway expects the `awb_numbers` query param (plural); multiple AWBs
+        // are comma-separated.
+        $awb = is_array($awbNumbers) ? implode(',', $awbNumbers) : $awbNumbers;
+
         $this->resourcePath = 'api';
-        $response = $this->get(API::TRACKING, array_filter([
-            'awb'              => $awbNumber,
+        $response = $this->get(API::TRACKING, [
+            'awb_numbers'      => $awb,
             'tracking_history' => $trackingHistory,
-        ]));
+        ]);
+
         return TrackingResponse::fromArray($response);
     }
 
     /**
      * Track a shipment by the merchant's own order ID.
      *
+     * NOTE: Shipway's /api/tracking endpoint only accepts `awb_numbers`; it does
+     * not support lookups by merchant order_id. Resolve the AWB first, then call
+     * track(). This method is kept for API compatibility but is unsupported.
+     *
      * @param string $orderId
      * @param int    $trackingHistory 1 to include full scan history
      * @return TrackingResponse
+     * @throws ValidationException
      */
-    public function trackByOrderId(string $orderId, int $trackingHistory = 0): TrackingResponse
+    public function trackByOrderId(string $orderId, int $trackingHistory = 1): TrackingResponse
     {
-        $this->resourcePath = 'api';
-        $response = $this->get(API::TRACKING, array_filter([
-            'order_id'         => $orderId,
-            'tracking_history' => $trackingHistory,
-        ]));
-        return TrackingResponse::fromArray($response);
+        throw new ValidationException(
+            'Tracking by order_id is not supported by the Shipway tracking endpoint; track by AWB instead.',
+            422
+        );
     }
 
     private function validateOrderData(array $data): void
