@@ -3,7 +3,6 @@
 namespace MimicAk\ShipwayPhpSdk\Tests\Unit\Models;
 
 use MimicAk\ShipwayPhpSdk\Models\Response\ShipmentBooking\TrackingResponse;
-use MimicAk\ShipwayPhpSdk\Models\Response\Tracking\ShipmentTrackingResponse;
 use MimicAk\ShipwayPhpSdk\Tests\TestCase;
 
 class TrackingResponseTest extends TestCase
@@ -48,43 +47,33 @@ class TrackingResponseTest extends TestCase
         ];
     }
 
-    public function testFromArrayHydratesShipments(): void
+    public function testFromArrayFlattensFirstShipment(): void
     {
         $response = TrackingResponse::fromArray($this->trackingPayload());
 
         $this->assertTrue($response->success);
-        $this->assertCount(1, $response->shipments);
-        $this->assertInstanceOf(ShipmentTrackingResponse::class, $response->shipments[0]);
-    }
-
-    public function testTrackingDetailsArePopulated(): void
-    {
-        $response = TrackingResponse::fromArray($this->trackingPayload());
-        $shipment = $response->shipments[0];
-
-        $this->assertSame('1333110020164', $shipment->awb);
-        $this->assertSame('DEL', $shipment->tracking_details->shipment_status);
-        $this->assertCount(1, $shipment->tracking_details->shipment_details);
-        $this->assertCount(1, $shipment->tracking_details->tracking_history);
+        $this->assertSame('1333110020164', $response->awb_number);
+        $this->assertSame('DEL', $response->current_status);
+        $this->assertSame('https://track.shipway.com/order/1333110020164', $response->carrier_tracking_url);
     }
 
     public function testShipmentDetailsAreHydrated(): void
     {
         $response = TrackingResponse::fromArray($this->trackingPayload());
-        $detail   = $response->shipments[0]->tracking_details->shipment_details[0];
 
-        $this->assertSame('Bluedart', $detail->courier_name);
-        $this->assertSame('ORD-001', $detail->order_id);
-        $this->assertSame('Delivered', $detail->current_status);
+        $this->assertSame('Bluedart', $response->carrier_name);
+        $this->assertSame('ORD-001', $response->order_id);
+        $this->assertSame('Mumbai', $response->destination);
+        $this->assertSame('2024-05-03', $response->delivered_date);
     }
 
     public function testTrackingHistoryIsHydrated(): void
     {
         $response = TrackingResponse::fromArray($this->trackingPayload());
-        $history  = $response->shipments[0]->tracking_details->tracking_history[0];
 
-        $this->assertSame('Delivered', $history->status);
-        $this->assertSame('Mumbai', $history->location);
+        $this->assertCount(1, $response->shipment_track);
+        $this->assertSame('Delivered', $response->shipment_track[0]->activity);
+        $this->assertSame('Mumbai', $response->shipment_track[0]->location);
     }
 
     public function testEmptyDataArray(): void
@@ -92,6 +81,33 @@ class TrackingResponseTest extends TestCase
         $response = TrackingResponse::fromArray(['success' => false, 'message' => 'Not found', 'data' => []]);
 
         $this->assertFalse($response->success);
-        $this->assertEmpty($response->shipments);
+        $this->assertSame('Not found', $response->message);
+        $this->assertEmpty($response->shipment_track);
+    }
+
+    public function testPerAwbErrorEntry(): void
+    {
+        $response = TrackingResponse::fromArray([['awb' => 'X1', 'error' => ['AWB not found']]]);
+
+        $this->assertFalse($response->success);
+        $this->assertSame('X1', $response->awb_number);
+        $this->assertSame('AWB not found', $response->message);
+    }
+
+    public function testTrackingDetailsAsStringIsTreatedAsError(): void
+    {
+        $response = TrackingResponse::fromArray([['awb' => 123, 'tracking_details' => 'No scans yet']]);
+
+        $this->assertFalse($response->success);
+        $this->assertSame('123', $response->awb_number);
+        $this->assertSame('No scans yet', $response->message);
+    }
+
+    public function testNonArrayShipmentEntryDoesNotCrash(): void
+    {
+        $response = TrackingResponse::fromArray(['not-an-object']);
+
+        $this->assertFalse($response->success);
+        $this->assertNull($response->awb_number);
     }
 }

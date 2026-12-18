@@ -45,6 +45,17 @@ class ResponseHandler
         //     'errors' => $data['errors'] ?? null,
         // ];
 
+        // Shipway occasionally answers with a bare JSON string/number/bool
+        // (e.g. "Invalid credentials"). Wrap it so callers always get an array.
+        if (!is_array($data)) {
+            $ok = $response->getStatusCode() >= 200 && $response->getStatusCode() < 300;
+
+            return [
+                'success' => $ok && $data !== false,
+                'message' => is_scalar($data) ? (string) $data : '',
+            ];
+        }
+
         return $data;
     }
 

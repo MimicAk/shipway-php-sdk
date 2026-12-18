@@ -24,6 +24,8 @@
 
 namespace MimicAk\ShipwayPhpSdk\Models\Response\Carriers;
 
+use MimicAk\ShipwayPhpSdk\Support\Payload;
+
 class GetCarriersResponse
 {
 
@@ -42,11 +44,16 @@ class GetCarriersResponse
         $response = new self();
 
         $response->success = (bool) ($data['success'] ?? false);
-        $response->error = $data['error'] ?? '';
+        $response->error = Payload::message($data['error'] ?? '');
 
         $response->carriers = array_map(function ($item) {
             return CarrierResponse::fromArray($item);
-        }, $data['message'] ?? []);
+        }, Payload::listOfArrays($data['message'] ?? []));
+
+        // On failure Shipway puts the reason in `message` as a plain string.
+        if ($response->error === '' && is_string($data['message'] ?? null)) {
+            $response->error = trim($data['message']);
+        }
         return $response;
     }
 

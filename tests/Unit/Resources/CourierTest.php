@@ -100,7 +100,8 @@ class CourierTest extends TestCase
 
         $this->assertInstanceOf(TrackingResponse::class, $response);
         $this->assertTrue($response->success);
-        $this->assertSame('INT', $response->shipments[0]->tracking_details->shipment_status);
+        $this->assertSame('INT', $response->current_status);
+        $this->assertSame('AWB123', $response->awb_number);
     }
 
     public function testGetCarrierRatesToArray(): void

@@ -25,8 +25,10 @@ class ShipmentTrackingResponse
     public static function fromArray(array $data): self
     {
         $self = new self();
-        $self->awb = $data['awb'];
-        $self->tracking_details = TrackingDetails::fromArray($data['tracking_details']);
+        $self->awb = is_int($data['awb'] ?? null) ? $data['awb'] : (string) ($data['awb'] ?? '');
+        $self->tracking_details = TrackingDetails::fromArray(
+            is_array($data['tracking_details'] ?? null) ? $data['tracking_details'] : []
+        );
 
         return $self;
     }
@@ -65,18 +67,30 @@ class TrackingDetails
     public static function fromArray(array $data): self
     {
         $self = new self();
-        $self->shipment_status = $data['shipment_status'];
-        $self->track_url = $data['track_url'];
+        $self->shipment_status = self::str($data['shipment_status'] ?? '');
+        $self->track_url = self::str($data['track_url'] ?? '');
 
-        foreach ($data['shipment_details'] ?? [] as $detail) {
-            $self->shipment_details[] = ShipmentDetail::fromArray($detail);
+        foreach (is_array($data['shipment_details'] ?? null) ? $data['shipment_details'] : [] as $detail) {
+            if (is_array($detail)) {
+                $self->shipment_details[] = ShipmentDetail::fromArray($detail);
+            }
         }
 
-        foreach ($data['tracking_history'] ?? [] as $history) {
-            $self->tracking_history[] = TrackingHistory::fromArray($history);
+        foreach (is_array($data['tracking_history'] ?? null) ? $data['tracking_history'] : [] as $history) {
+            if (is_array($history)) {
+                $self->tracking_history[] = TrackingHistory::fromArray($history);
+            }
         }
 
         return $self;
+    }
+
+    /**
+     * @internal Scalar-to-string for loosely typed API fields; arrays/null become ''.
+     */
+    public static function str(mixed $value): string
+    {
+        return is_scalar($value) ? (string) $value : '';
     }
 }
 
@@ -103,18 +117,18 @@ class ShipmentDetail
     {
         $self = new self();
 
-        $self->courier_id = $data['courier_id'];
-        $self->courier_name = $data['courier_name'];
-        $self->order_id = $data['order_id'];
+        $self->courier_id = TrackingDetails::str($data['courier_id'] ?? '');
+        $self->courier_name = TrackingDetails::str($data['courier_name'] ?? '');
+        $self->order_id = TrackingDetails::str($data['order_id'] ?? '');
         $self->pickup_date = $data['pickup_date'] ?? null;
         $self->delivered_date = $data['delivered_date'] ?? null;
-        $self->weight = $data['weight'];
-        $self->packages = (int) $data['packages'];
-        $self->current_status = $data['current_status'];
+        $self->weight = TrackingDetails::str($data['weight'] ?? '');
+        $self->packages = (int) ($data['packages'] ?? 0);
+        $self->current_status = TrackingDetails::str($data['current_status'] ?? '');
         $self->delivered_to = $data['delivered_to'] ?? null;
-        $self->destination = $data['destination'];
-        $self->consignee_name = $data['consignee_name'];
-        $self->origin = $data['origin'];
+        $self->destination = TrackingDetails::str($data['destination'] ?? '');
+        $self->consignee_name = TrackingDetails::str($data['consignee_name'] ?? '');
+        $self->origin = TrackingDetails::str($data['origin'] ?? '');
 
         return $self;
     }
@@ -135,10 +149,10 @@ class TrackingHistory
     {
         $self = new self();
 
-        $self->status = $data['status'];
-        $self->location = $data['location'];
-        $self->timestamp = $data['timestamp'];
-        $self->remarks = $data['remarks'];
+        $self->status = TrackingDetails::str($data['status'] ?? '');
+        $self->location = TrackingDetails::str($data['location'] ?? '');
+        $self->timestamp = TrackingDetails::str($data['timestamp'] ?? '');
+        $self->remarks = TrackingDetails::str($data['remarks'] ?? '');
 
         return $self;
     }

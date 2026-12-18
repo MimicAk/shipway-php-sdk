@@ -2,6 +2,8 @@
 
 namespace MimicAk\ShipwayPhpSdk\Models\Response\Warehouses;
 
+use MimicAk\ShipwayPhpSdk\Support\Payload;
+
 class CreateWarehouseResponse
 {
     public bool $success;
@@ -12,8 +14,8 @@ class CreateWarehouseResponse
     {
         $self = new self();
         $self->success     = (bool) ($data['success'] ?? false);
-        $self->message     = $data['message'] ?? '';
-        $self->warehouseId = isset($data['warehouse_id']) ? (int) $data['warehouse_id'] : null;
+        $self->message     = Payload::message($data['message'] ?? $data['error'] ?? '');
+        $self->warehouseId = is_numeric($data['warehouse_id'] ?? null) ? (int) $data['warehouse_id'] : null;
         return $self;
     }
 

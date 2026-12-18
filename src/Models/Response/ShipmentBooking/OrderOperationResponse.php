@@ -2,6 +2,8 @@
 
 namespace MimicAk\ShipwayPhpSdk\Models\Response\ShipmentBooking;
 
+use MimicAk\ShipwayPhpSdk\Support\Payload;
+
 class OrderOperationSingleResponse
 {
     public string $order_id;
@@ -15,10 +17,10 @@ class OrderOperationSingleResponse
     public static function fromArray(array $data): self
     {
         $response = new self();
-        $response->order_id = $data['order_id'] ?? '';
-        $response->error = (bool) ($data['error'] ?? false);
-        $response->success = (bool) ($data['success'] ?? true);
-        $response->message = $data['message'] ?? '';
+        $response->order_id = (string) (Payload::stringOrNull($data['order_id'] ?? null) ?? '');
+        $response->error = Payload::bool($data['error'] ?? false);
+        $response->success = Payload::bool($data['success'] ?? !$response->error);
+        $response->message = Payload::message($data['message'] ?? '');
         return $response;
     }
 
@@ -50,9 +52,15 @@ class OrderOperationResponse
     public static function fromArray(array $data): self
     {
         $response = new self();
-        $response->responses = array_map(function ($item) {
+
+        // Normally a list of per-order results. A request-level failure comes back
+        // as a single object ({"success": false, "message": "..."}): treat it as
+        // one failed result rather than iterating over its scalar values.
+        $items = array_is_list($data) ? Payload::listOfArrays($data) : [$data];
+
+        $response->responses = array_map(function (array $item) {
             return OrderOperationSingleResponse::fromArray($item);
-        }, $data);
+        }, $items);
 
         // Calculate overall metrics
         $response->success_count = count(array_filter($response->responses, fn($r) => $r->success));

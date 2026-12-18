@@ -69,6 +69,23 @@ class OrdersTest extends TestCase
         $this->assertSame('AWB123', $response->getAwbNumber());
     }
 
+    public function testCreateWithLabelToleratesStringAwbResponse(): void
+    {
+        $apiResponse = [
+            'success'      => true,
+            'message'      => 'Order has been added successfully.',
+            'awb_response' => 'Pincode not serviceable by DTDC',
+        ];
+
+        $httpClient = $this->makeHttpClient([$this->jsonResponse($apiResponse)]);
+        $orders     = new Orders($httpClient);
+        $response   = $orders->createWithLabel($this->makeOrderData());
+
+        $this->assertInstanceOf(OrderResponse::class, $response);
+        $this->assertFalse($response->isAwbAssigned());
+        $this->assertSame('Pincode not serviceable by DTDC', $response->getErrorMessage());
+    }
+
     public function testCreateThrowsValidationExceptionOnMissingFields(): void
     {
         $this->expectException(ValidationException::class);
@@ -315,34 +332,17 @@ class OrdersTest extends TestCase
 
         $this->assertInstanceOf(TrackingResponse::class, $response);
         $this->assertTrue($response->success);
-        $this->assertCount(1, $response->shipments);
-        $this->assertSame('DEL', $response->shipments[0]->tracking_details->shipment_status);
+        $this->assertSame('AWB123', $response->awb_number);
+        $this->assertSame('DEL', $response->current_status);
+        $this->assertSame('https://track.url', $response->carrier_tracking_url);
     }
 
-    public function testTrackByOrderIdReturnsTrackingResponse(): void
+    public function testTrackByOrderIdIsUnsupported(): void
     {
-        $apiResponse = [
-            'success' => true,
-            'message' => 'OK',
-            'data'    => [
-                [
-                    'awb'              => 'AWB999',
-                    'tracking_details' => [
-                        'shipment_status'  => 'INT',
-                        'track_url'        => 'https://track.url',
-                        'shipment_details' => [],
-                        'tracking_history' => [],
-                    ],
-                ],
-            ],
-        ];
+        $orders = new Orders($this->makeHttpClient([]));
 
-        $httpClient = $this->makeHttpClient([$this->jsonResponse($apiResponse)]);
-        $orders     = new Orders($httpClient);
-        $response   = $orders->trackByOrderId('ORD-001');
-
-        $this->assertInstanceOf(TrackingResponse::class, $response);
-        $this->assertSame('INT', $response->shipments[0]->tracking_details->shipment_status);
+        $this->expectException(ValidationException::class);
+        $orders->trackByOrderId('ORD-001');
     }
 
     public function testGetOrdersRequestFilterFields(): void

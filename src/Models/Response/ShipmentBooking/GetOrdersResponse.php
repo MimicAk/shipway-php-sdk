@@ -2,6 +2,8 @@
 
 namespace MimicAk\ShipwayPhpSdk\Models\Response\ShipmentBooking;
 
+use MimicAk\ShipwayPhpSdk\Support\Payload;
+
 use MimicAk\ShipwayPhpSdk\Models\OrderListItem;
 
 class GetOrdersResponse
@@ -17,13 +19,18 @@ class GetOrdersResponse
     {
         $response = new self();
         $response->success = (bool) ($data['success'] ?? false);
-        $response->error = $data['error'] ?? '';
+        $response->error = Payload::message($data['error'] ?? '');
 
         // Map the 'message' array to OrderListItem objects
         if (isset($data['message']) && is_array($data['message'])) {
             $response->orders = array_map(function ($orderData) {
                 return OrderListItem::fromArray($orderData);
-            }, $data['message']);
+            }, Payload::listOfArrays($data['message']));
+        }
+
+        // On failure Shipway puts the reason in `message` as a plain string.
+        if ($response->error === '' && is_string($data['message'] ?? null)) {
+            $response->error = trim($data['message']);
         }
 
         return $response;

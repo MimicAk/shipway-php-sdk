@@ -2,6 +2,8 @@
 
 namespace MimicAk\ShipwayPhpSdk\Models;
 
+use MimicAk\ShipwayPhpSdk\Support\Payload;
+
 class OrderListItem
 {
     public string $order_id;
@@ -97,17 +99,17 @@ class OrderListItem
         $order->order_tags = $data['order_tags'] ?? [];
 
         // Handle nested objects
-        $order->pickup_address = isset($data['pickup_address']) ? Address::fromArray($data['pickup_address']) : null;
-        $order->return_address = isset($data['return_address']) ? Address::fromArray($data['return_address']) : null;
+        $order->pickup_address = is_array($data['pickup_address'] ?? null) ? Address::fromArray($data['pickup_address']) : null;
+        $order->return_address = is_array($data['return_address'] ?? null) ? Address::fromArray($data['return_address']) : null;
 
         // Handle arrays of objects
         $order->shipment_status_scan = array_map(function ($scan) {
             return ShipmentStatusScan::fromArray($scan);
-        }, $data['shipment_status_scan'] ?? []);
+        }, Payload::listOfArrays($data['shipment_status_scan'] ?? []));
 
         $order->products = array_map(function ($product) {
             return Product::fromArray($product);
-        }, $data['products'] ?? []);
+        }, Payload::listOfArrays($data['products'] ?? []));
 
         return $order;
     }

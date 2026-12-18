@@ -2,6 +2,8 @@
 
 namespace MimicAk\ShipwayPhpSdk\Models\Response\ShipmentBooking;
 
+use MimicAk\ShipwayPhpSdk\Support\Payload;
+
 class ShipmentCancelResponse
 {
     public bool $error;
@@ -14,13 +16,25 @@ class ShipmentCancelResponse
     public static function fromArray(array $data): self
     {
         $response = new self();
-        $response->error                             = (bool) ($data['error'] ?? false);
-        $response->success                           = (bool) ($data['success'] ?? true);
-        $response->message                           = $data['message'] ?? '';
-        $response->invalid_tracking_numbers          = $data['invalid_tracking_numbers'] ?? '';
-        $response->shipment_success_tracking_numbers = $data['shipment_success_tracking_numbers'] ?? '';
-        $response->shipment_failed_tracking_numbers  = $data['shipment_failed_tracking_numbers'] ?? '';
+        $response->error                             = Payload::bool($data['error'] ?? false);
+        $response->success                           = Payload::bool($data['success'] ?? !$response->error);
+        $response->message                           = Payload::message($data['message'] ?? '');
+        $response->invalid_tracking_numbers          = self::numberList($data['invalid_tracking_numbers'] ?? '');
+        $response->shipment_success_tracking_numbers = self::numberList($data['shipment_success_tracking_numbers'] ?? '');
+        $response->shipment_failed_tracking_numbers  = self::numberList($data['shipment_failed_tracking_numbers'] ?? '');
         return $response;
+    }
+
+    /**
+     * Shipway sends these as a comma-separated string, but may send a list.
+     */
+    private static function numberList(mixed $value): string
+    {
+        if (is_array($value)) {
+            return implode(',', array_filter(array_map([Payload::class, 'stringOrNull'], $value)));
+        }
+
+        return Payload::stringOrNull($value) ?? '';
     }
 
     public function toArray(): array

@@ -2,6 +2,8 @@
 
 namespace MimicAk\ShipwayPhpSdk\Models\Response\ShipmentBooking;
 
+use MimicAk\ShipwayPhpSdk\Support\Payload;
+
 /**
  * Response model for the Shipway order tracking API.
  *
@@ -63,35 +65,37 @@ class TrackingResponse
         // Request-level error or empty: payload is an associative object, not a list.
         if (empty($shipments) || !array_is_list($shipments)) {
             $response->success = false;
-            $response->message = $data['message'] ?? ($shipments['message'] ?? 'No tracking data available.');
+            $response->message = Payload::message($data['message'] ?? ($shipments['message'] ?? ''))
+                ?: 'No tracking data available.';
             return $response;
         }
 
-        $first = $shipments[0];
-        $response->awb_number = isset($first['awb']) ? (string) $first['awb'] : null;
+        $first = Payload::arrayOrEmpty($shipments[0]);
+        $response->awb_number = Payload::stringOrNull($first['awb'] ?? null);
 
         // Per-AWB error, e.g. { "awb": "X", "error": "AWB not found" }
-        if (!empty($first['error']) || empty($first['tracking_details'])) {
+        if (!empty($first['error']) || empty($first['tracking_details']) || !is_array($first['tracking_details'])) {
             $response->success = false;
-            $response->message = $first['error'] ?? 'No tracking data available for this AWB.';
+            $response->message = Payload::message($first['error'] ?? $first['tracking_details'] ?? '')
+                ?: 'No tracking data available for this AWB.';
             return $response;
         }
 
         $details  = $first['tracking_details'];
-        $shipment = $details['shipment_details'][0] ?? [];
+        $shipment = Payload::arrayOrEmpty(Payload::arrayOrEmpty($details['shipment_details'] ?? null)[0] ?? null);
 
         $response->success                    = true;
-        $response->current_status             = $details['shipment_status'] ?? null;
-        $response->current_status_description = $details['description'] ?? $details['reason_code'] ?? null;
-        $response->carrier_name               = $shipment['courier_name'] ?? null;
-        $response->order_id                   = $shipment['order_id'] ?? null;
-        $response->destination                = $shipment['destination'] ?? null;
-        $response->delivered_date             = $shipment['delivered_date'] ?? null;
-        $response->expected_delivery          = $shipment['expected_delivery'] ?? $shipment['delivered_date'] ?? null;
-        $response->carrier_tracking_url       = $details['track_url'] ?? null;
+        $response->current_status             = Payload::stringOrNull($details['shipment_status'] ?? null);
+        $response->current_status_description = Payload::stringOrNull($details['description'] ?? $details['reason_code'] ?? null);
+        $response->carrier_name               = Payload::stringOrNull($shipment['courier_name'] ?? null);
+        $response->order_id                   = Payload::stringOrNull($shipment['order_id'] ?? null);
+        $response->destination                = Payload::stringOrNull($shipment['destination'] ?? null);
+        $response->delivered_date             = Payload::stringOrNull($shipment['delivered_date'] ?? null);
+        $response->expected_delivery          = Payload::stringOrNull($shipment['expected_delivery'] ?? $shipment['delivered_date'] ?? null);
+        $response->carrier_tracking_url       = Payload::stringOrNull($details['track_url'] ?? null);
 
         $activities = $details['shipment_track_activities'] ?? $details['tracking_history'] ?? [];
-        foreach ($activities as $event) {
+        foreach (Payload::arrayOrEmpty($activities) as $event) {
             if (is_array($event)) {
                 $response->shipment_track[] = TrackingEvent::fromArray($event);
             }
@@ -136,10 +140,10 @@ class TrackingEvent
     public static function fromArray(array $data): self
     {
         $event = new self();
-        $event->date     = $data['date'] ?? null;
-        $event->time     = $data['time'] ?? null;
-        $event->activity = $data['activity'] ?? $data['status'] ?? null;
-        $event->location = $data['location'] ?? $data['city'] ?? null;
+        $event->date     = Payload::stringOrNull($data['date'] ?? null);
+        $event->time     = Payload::stringOrNull($data['time'] ?? null);
+        $event->activity = Payload::stringOrNull($data['activity'] ?? $data['status'] ?? null);
+        $event->location = Payload::stringOrNull($data['location'] ?? $data['city'] ?? null);
         return $event;
     }
 

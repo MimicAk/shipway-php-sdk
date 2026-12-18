@@ -2,6 +2,8 @@
 
 namespace MimicAk\ShipwayPhpSdk\Models\Response\Carriers;
 
+use MimicAk\ShipwayPhpSdk\Support\Payload;
+
 
 // {
 //   "success": "success",
@@ -34,14 +36,14 @@ class GetCarrierRatesResponse
 
         // $data = $data['data'];
 
-        $response->success = (bool) ($data['success'] ?? false);
+        $response->success = Payload::bool($data['success'] ?? false);
 
         $response->carriers = array_map(function ($item) {
             $item['carrier_title'] = $item['courier_name'] ?? '';
             $item['id'] = $item['carrier_id'] ?? '';
 
             return CarrierResponse::fromArray($item);
-        }, $data['rate_card'] ?? []);
+        }, Payload::listOfArrays($data['rate_card'] ?? []));
         return $response;
     }
 
